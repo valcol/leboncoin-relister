@@ -34,13 +34,11 @@ const stripReadOnlyAttributes = (attributes) => {
   return attributes;
 };
 
+// The euro price is display-only (dropped as a read-only field), so price_cents is the source of
+// truth. A price edit must set price_cents itself; euros are only a fallback when cents are missing.
 export const cleanPayload = (adData) => {
-  const originalPriceCents = readPriceCents(adData.price_cents);
-  const priceUsesOriginalCents = originalPriceCents !== undefined &&
-    (typeof adData.price !== 'number' || adData.price === originalPriceCents / 100);
-  const priceCents = !priceUsesOriginalCents && typeof adData.price === 'number'
-    ? Math.round(adData.price * 100).toString()
-    : originalPriceCents?.toString() ?? adData.price_cents;
+  const priceCents = readPriceCents(adData.price_cents)?.toString() ??
+    (typeof adData.price === 'number' ? Math.round(adData.price * 100).toString() : adData.price_cents);
   const payload = {
     ...adData,
     tracking_dd: CONFIG.tracking.dd,

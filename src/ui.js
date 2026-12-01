@@ -12,15 +12,25 @@ import { CONFIG } from './config.js';
 // USER INTERACTION
 // ============================================================================
 
+// French format: "15" for whole euros, "1,50" otherwise; no grouping so the prefill parses back
+const formatPrice = (price) => (typeof price === 'number'
+  ? price.toLocaleString('fr-FR', {
+    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+    maximumFractionDigits: 2,
+    useGrouping: false
+  })
+  : String(price));
+
 const promptForNewPrice = (currentPrice) => {
-  const pricePrompt = `Prix actuel: ${currentPrice} €\n\nEntrez le nouveau prix (en euros) ou laissez vide pour garder le prix actuel:`;
-  const input = prompt(pricePrompt, currentPrice);
+  const pricePrompt = `Prix actuel: ${formatPrice(currentPrice)} €\n\nEntrez le nouveau prix (en euros) ou laissez vide pour garder le prix actuel:`;
+  const input = prompt(pricePrompt, formatPrice(currentPrice));
 
   if (input === null) {
     return null;
   }
 
-  const price = input.trim().replace(',', '.');
+  // Tolerate "15 €", "15€" and "1 500,50"
+  const price = input.replace(/[\s€]/g, '').replace(',', '.');
 
   if (price === '') {
     return currentPrice;
@@ -45,7 +55,7 @@ const promptForNewPrice = (currentPrice) => {
 const confirmRepublish = (adData) => confirm(
   '✅ Prêt à republier:\n\n' +
     `📋 ${adData.subject}\n` +
-    `💰 ${adData.price} €\n` +
+    `💰 ${formatPrice(adData.price)} €\n` +
     `📁 ${adData.category_name}\n\n` +
     'Lancer la republication automatique?'
 );
@@ -59,7 +69,7 @@ const confirmBulk = (action, ads) => confirm(
 const confirmModifyDraft = (adData) => confirm(
   '📝 Modifier avant republication:\n\n' +
     `📋 ${adData.subject}\n` +
-    `💰 ${adData.price} €\n` +
+    `💰 ${formatPrice(adData.price)} €\n` +
     `📁 ${adData.category_name}\n\n` +
     'L\'ancienne annonce sera supprimée et vous serez redirigé vers le brouillon. Continuer?'
 );
@@ -67,7 +77,7 @@ const confirmModifyDraft = (adData) => confirm(
 const confirmClone = (adData) => confirm(
   '🐑 Cloner en brouillon:\n\n' +
     `📋 ${adData.subject}\n` +
-    `💰 ${adData.price} €\n` +
+    `💰 ${formatPrice(adData.price)} €\n` +
     `📁 ${adData.category_name}\n\n` +
     'Un brouillon sera créé, l\'annonce originale restera en ligne. Continuer?'
 );
@@ -202,7 +212,8 @@ const republishWorkflow = async (listId) => {
     return false;
   }
 
-  const updatedAdData = { ...adData, price: newPrice };
+  // price_cents is what the API reads; set it explicitly so the edit reaches the payload
+  const updatedAdData = { ...adData, price: newPrice, price_cents: Math.round(newPrice * 100).toString() };
 
   if (!confirmRepublish(updatedAdData)) {
     console.log('Republication annulée');
